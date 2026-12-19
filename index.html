@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Dost</title>
+<style>
+body{font-family:Arial,sans-serif;background:#e0e7ff;margin:0;padding:16px;padding-bottom:90px}
+.card{background:white;max-width:460px;margin:auto;padding:20px;border-radius:20px;box-shadow:0 4px 20px #0002}
+h1{color:#4f46e5;text-align:center;margin-bottom:4px}
+.sub{text-align:center;color:#666;margin-top:0}
+h3{color:#4f46e5}
+input,textarea{width:100%;padding:12px;margin:6px 0;border:1px solid #ddd;border-radius:12px;box-sizing:border-box}
+button{width:100%;padding:13px;margin:8px 0;border:0;border-radius:12px;background:#4f46e5;color:white;font-size:15px;cursor:pointer}
+.green{background:#16a34a}.red{background:#dc2626}.orange{background:#ea580c}
+.ai{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ai a{background:#eef2ff;padding:14px;border-radius:12px;text-align:center;text-decoration:none;color:#111;font-weight:bold}
+.item{background:#f8fafc;padding:12px;border-radius:12px;margin:8px 0;white-space:pre-line;word-break:break-word}
+.pinned{background:#fef9c3;border:2px solid #facc15}
+video{width:100%;border-radius:12px;margin-top:10px;background:#000}
+small{color:#666}
+.actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.actions button{width:auto;flex:1;padding:8px 4px;font-size:13px;margin:0}
+.page{display:none}.page.active{display:block}
+#timer{font-size:64px;font-weight:bold;text-align:center;margin:24px 0}
+.nav{position:fixed;bottom:0;left:0;right:0;background:white;display:flex;box-shadow:0 -2px 10px #0002}
+.nav button{background:white;color:#333;border-radius:0;margin:0;padding:14px 4px;font-size:13px}
+.nav button.active{background:#4f46e5;color:white}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>📚 Focus Dost</h1>
+<p class="sub">Timer, AI Bookmarks, Notes & Video</p>
+
+<div id="page-home" class="page active">
+<h3>⏰ Focus Timer</h3>
+<div id="timer">25:00</div>
+<button class="green" onclick="startTimer()">▶ Start</button>
+<button class="red" onclick="pauseTimer()">⏸ Pause</button>
+<button onclick="resetTimer()">↺ Reset</button>
+<p id="score" style="text-align:center"></p>
+</div>
+
+<div id="page-ai" class="page">
+<h3>🤖 Bookmark AI Section</h3>
+<div class="ai">
+<a href="https://chatgpt.com" target="_blank">ChatGPT</a>
+<a href="https://gemini.google.com" target="_blank">Gemini</a>
+<a href="https://claude.ai" target="_blank">Claude</a>
+<a href="https://www.perplexity.ai" target="_blank">Perplexity</a>
+</div>
+<input id="bmSearch" placeholder="🔍 Search bookmark..." oninput="loadBookmarks()">
+<input id="bmName" placeholder="Bookmark name">
+<input id="bmLink" placeholder="Paste link https://...">
+<button onclick="addBookmark()">+ Save Bookmark</button>
+<div id="bookmarks"></div>
+</div>
+
+<div id="page-notes" class="page">
+<h3>📝 Notes Saved Section</h3>
+<input id="noteSearch" placeholder="🔍 Search notes..." oninput="loadNotes()">
+
+<label><b>📁 File se Note Lao</b></label>
+<small>.txt file select karo, note apne aap ban jayega</small>
+<input type="file" id="noteFile" accept=".txt,.md,text/plain">
+<button class="orange" onclick="importNoteFile()">📁 File Se Note Banao</button>
+
+<input id="noteTitle" placeholder="Note title">
+<textarea id="noteText" rows="5" placeholder="Write your notes here..."></textarea>
+<button class="green" onclick="saveNote()">Save Note 💾</button>
+<div id="notes"></div>
+</div>
+
+<div id="page-video" class="page">
+<h3>🎥 Video Upload Section</h3>
+<small>Your video stays only on your phone</small>
+<input type="file" id="videoInput" accept="video/*">
+<video id="player" controls style="display:none"></video>
+<div id="videoName"></div>
+<button class="red" onclick="deleteVideo()">🗑️ Delete Video</button>
+</div>
+</div>
+
+<div class="nav">
+<button class="active" onclick="showPage('home',this)">⏰<br>Timer</button>
+<button onclick="showPage('ai',this)">🤖<br>AI</button>
+<button onclick="showPage('notes',this)">📝<br>Notes</button>
+<button onclick="showPage('video',this)">🎥<br>Video</button>
+</div>
+
+<script>
+function showPage(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+function copyText(text){navigator.clipboard.writeText(text);alert('Copied 📋');}
+
+let sec=25*60,interval=null,done=Number(localStorage.getItem('focusDone')||0);
+function showTimer(){timer.innerText=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');score.innerText='🔥 Total Focus Sessions: '+done;}
+function startTimer(){if(interval)return;interval=setInterval(()=>{if(sec>0){sec--;showTimer();}else{pauseTimer();done++;localStorage.setItem('focusDone',done);alert('🎉 Focus complete! Chai break ☕');resetTimer();}},1000);}
+function pauseTimer(){clearInterval(interval);interval=null;}
+function resetTimer(){pauseTimer();sec=25*60;showTimer();}
+
+function loadBookmarks(){
+  let q=(bmSearch.value||'').toLowerCase();
+  let all=JSON.parse(localStorage.getItem('bookmarks')||'[]');
+  bookmarks.innerHTML=all.map((b,i)=>({b,i})).filter(x=>x.b.name.toLowerCase().includes(q)).map(({b,i})=>`
+  <div class="item ${b.pin?'pinned':''}">${b.pin?'📌 ':''}🔖 <a href="${b.link}" target="_blank">${b.name}</a>
+  <div class="actions">
+  <button onclick="pinBookmark(${i})">${b.pin?'📌 Unpin':'📌 Pin'}</button>
+  <button onclick="copyText('${b.link}')">📋 Copy</button>
+  <button class="red" onclick="delBookmark(${i})">🗑️ Delete</button>
+  </div></div>`).join('')||'<small>No bookmark found</small>';
+}
+function addBookmark(){if(!bmName.value||!bmLink.value)return alert('Write name and link');let all=JSON.parse(localStorage.getItem('bookmarks')||'[]');all.unshift({name:bmName.value,link:bmLink.value,pin:false});localStorage.setItem('bookmarks',JSON.stringify(all));bmName.value='';bmLink.value='';loadBookmarks();}
+function delBookmark(i){if(!confirm('Delete this bookmark?'))return;let all=JSON.parse(localStorage.getItem('bookmarks')||'[]');all.splice(i,1);localStorage.setItem('bookmarks',JSON.stringify(all));loadBookmarks();}
+function pinBookmark(i){let all=JSON.parse(localStorage.getItem('bookmarks')||'[]');all[i].pin=!all[i].pin;all.sort((a,b)=>b.pin-a.pin);localStorage.setItem('bookmarks',JSON.stringify(all));loadBookmarks();}
+
+function loadNotes(){
+  let q=(noteSearch.value||'').toLowerCase();
+  let all=JSON.parse(localStorage.getItem('notes')||'[]');
+  notes.innerHTML=all.map((n,i)=>({n,i})).filter(x=>(x.n.title+' '+x.n.text).toLowerCase().includes(q)).map(({n,i})=>`
+  <div class="item ${n.pin?'pinned':''}">${n.pin?'📌 ':''}<b>${n.title}</b>\n${n.text}\n<small>${n.date}</small>
+  <div class="actions">
+  <button onclick="pinNote(${i})">${n.pin?'📌 Unpin':'📌 Pin'}</button>
+  <button onclick="copyNote(${i})">📋 Copy</button>
+  <button onclick="downloadNote(${i})">⬇️ File</button>
+  <button class="red" onclick="delNote(${i})">🗑️ Delete</button>
+  </div></div>`).join('')||'<small>No notes found</small>';
+}
+function saveNote(){if(!noteTitle.value||!noteText.value)return alert('Write title and note');let all=JSON.parse(localStorage.getItem('notes')||'[]');all.unshift({title:noteTitle.value,text:noteText.value,date:new Date().toLocaleString('en-IN'),pin:false});localStorage.setItem('notes',JSON.stringify(all));noteTitle.value='';noteText.value='';loadNotes();alert('Note saved ✨');}
+function delNote(i){if(!confirm('Delete this note?'))return;let all=JSON.parse(localStorage.getItem('notes')||'[]');all.splice(i,1);localStorage.setItem('notes',JSON.stringify(all));loadNotes();}
+function pinNote(i){let all=JSON.parse(localStorage.getItem('notes')||'[]');all[i].pin=!all[i].pin;all.sort((a,b)=>b.pin-a.pin);localStorage.setItem('notes',JSON.stringify(all));loadNotes();}
+function copyNote(i){let all=JSON.parse(localStorage.getItem('notes')||'[]');copyText(all[i].title+'\n'+all[i].text);}
+
+function importNoteFile(){
+  const file=noteFile.files[0];
+  if(!file) return alert('Pehle file choose karo 📁');
+  const reader=new FileReader();
+  reader.onload=function(){
+    noteTitle.value=file.name.replace(/\.[^.]+$/,'');
+    noteText.value=reader.result;
+    alert('File khul gayi ✨ Ab Save Note dabao');
+  };
+  reader.readAsText(file);
+}
+function downloadNote(i){
+  let all=JSON.parse(localStorage.getItem('notes')||'[]');
+  let blob=new Blob([all[i].title+'\n\n'+all[i].text],{type:'text/plain'});
+  let a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=all[i].title+'.txt';
+  a.click();
+}
+
+videoInput.onchange=function(){const file=this.files[0];if(!file)return;player.src=URL.createObjectURL(file);player.style.display='block';videoName.innerHTML=`<div class="item">🎥 ${file.name}</div>`;player.play();};
+function deleteVideo(){player.pause();player.removeAttribute('src');player.style.display='none';videoInput.value='';videoName.innerHTML='';}
+
+showTimer();loadBookmarks();loadNotes();
+</script>
+</body>
+</html>
